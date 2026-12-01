@@ -66,7 +66,6 @@ jobs:
           python3 python/redartb.py rustdesk/flutter/lib/desktop/pages/desktop_home_page.dart
           python3 python/recmtray.py rustdesk
           python3 python/reincoming.py rustdesk
-          rm -f rustdesk/.github/workflows/ci.yml
 
       - name: 📝 提交并推送修改到当前仓库
         run: |
@@ -101,7 +100,7 @@ jobs:
           fi
           
           echo "⏳ 等待 flutter-ci.yml 在分支 '$target_branch' 上执行完成..."
-          timeout 7200s bash -c '
+          timeout 10800s bash -c '
             while true; do
               run_info=$(gh api "repos/'"$repo"'/actions/workflows/'"$wf_id"'/runs?branch='"$target_branch"'&per_page=1")
               status=$(echo "$run_info" | jq -r ".workflow_runs[0].status")
