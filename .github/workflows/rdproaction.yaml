@@ -66,6 +66,7 @@ jobs:
           python3 python/redartb.py rustdesk/flutter/lib/desktop/pages/desktop_home_page.dart
           python3 python/recmtray.py rustdesk
           python3 python/reincoming.py rustdesk
+          rm -f rustdesk/.github/workflows/ci.yml
 
       - name: 📝 提交并推送修改到当前仓库
         run: |
