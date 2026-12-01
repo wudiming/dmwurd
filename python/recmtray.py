@@ -237,10 +237,168 @@ def patch_core_main_and_ui_interface(root: str) -> None:
     print(f"✅ 已修改 '{ui_interface_path}'：取消勾选隐藏托盘后即时恢复托盘图标。")
 
 
+def patch_flutter_main_dart(root: str) -> None:
+    path = os.path.join(root, "flutter", "lib", "main.dart")
+    with open(path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    old_cm_fn = (
+        "void runConnectionManagerScreen() async {\n"
+        "  await initEnv(kAppTypeConnectionManager);\n"
+        "  _runApp(\n"
+        "    '',\n"
+        "    const DesktopServerPage(),\n"
+        "    MyTheme.currentThemeMode(),\n"
+        "  );\n"
+        '  final hide = await bind.cmGetConfig(name: "hide_cm") == \'true\';\n'
+        "  gFFI.serverModel.hideCm = hide;\n"
+        "  if (hide) {\n"
+        "    await hideCmWindow(isStartup: true);\n"
+        "  } else {\n"
+        "    await showCmWindow(isStartup: true);\n"
+        "  }"
+    )
+    new_cm_fn = (
+        "void runConnectionManagerScreen() async {\n"
+        "  await initEnv(kAppTypeConnectionManager);\n"
+        '  final hide = await bind.cmGetConfig(name: "hide_cm") == \'true\';\n'
+        "  gFFI.serverModel.hideCm = hide;\n"
+        "  _runApp(\n"
+        "    '',\n"
+        "    const DesktopServerPage(),\n"
+        "    MyTheme.currentThemeMode(),\n"
+        "  );\n"
+        "  if (hide) {\n"
+        "    await hideCmWindow(isStartup: true);\n"
+        "  } else {\n"
+        "    await showCmWindow(isStartup: true);\n"
+        "  }"
+    )
+    content = replace_once(content, old_cm_fn, new_cm_fn, path, "先读取 hide_cm 再挂载 DesktopServerPage 消除竞态")
+
+    old_show_hide = (
+        "  } else if (_isCmReadyToShow) {\n"
+        "    if (await windowManager.getOpacity() != 1) {\n"
+        "      await windowManager.setOpacity(1);\n"
+        "      await windowManager.focus();\n"
+        "      await windowManager.minimize(); //needed\n"
+        "      await windowManager.setSizeAlignment(\n"
+        "          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);\n"
+        "      windowOnTop(null);\n"
+        "    }\n"
+        "  }\n"
+        "}\n\n"
+        "hideCmWindow({bool isStartup = false}) async {\n"
+        "  if (isStartup) {\n"
+        "    WindowOptions windowOptions = getHiddenTitleBarWindowOptions(\n"
+        "        size: kConnectionManagerWindowSizeClosedChat);\n"
+        "    windowManager.setOpacity(0);\n"
+        "    await windowManager.waitUntilReadyToShow(windowOptions, null);\n"
+        "    bind.mainHideDock();\n"
+        "    await windowManager.minimize();\n"
+        "    await windowManager.hide();\n"
+        "    _isCmReadyToShow = true;\n"
+        "  } else if (_isCmReadyToShow) {\n"
+        "    if (await windowManager.getOpacity() != 0) {\n"
+        "      await windowManager.setOpacity(0);\n"
+        "      bind.mainHideDock();\n"
+        "      await windowManager.minimize();\n"
+        "      await windowManager.hide();\n"
+        "    }\n"
+        "  }\n"
+        "}"
+    )
+    new_show_hide = (
+        "  } else if (_isCmReadyToShow) {\n"
+        "    if (await windowManager.getOpacity() != 1) {\n"
+        "      await windowManager.setSkipTaskbar(false);\n"
+        "      await windowManager.setOpacity(1);\n"
+        "      await windowManager.focus();\n"
+        "      await windowManager.minimize(); //needed\n"
+        "      await windowManager.setSizeAlignment(\n"
+        "          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);\n"
+        "      windowOnTop(null);\n"
+        "    }\n"
+        "  }\n"
+        "}\n\n"
+        "hideCmWindow({bool isStartup = false}) async {\n"
+        "  if (isStartup) {\n"
+        "    WindowOptions windowOptions = getHiddenTitleBarWindowOptions(\n"
+        "        size: kConnectionManagerWindowSizeClosedChat, skipTaskbar: true);\n"
+        "    await windowManager.setOpacity(0);\n"
+        "    await windowManager.waitUntilReadyToShow(windowOptions, null);\n"
+        "    await windowManager.setSkipTaskbar(true);\n"
+        "    bind.mainHideDock();\n"
+        "    await windowManager.hide();\n"
+        "    _isCmReadyToShow = true;\n"
+        "  } else if (_isCmReadyToShow) {\n"
+        "    await windowManager.setOpacity(0);\n"
+        "    await windowManager.setSkipTaskbar(true);\n"
+        "    bind.mainHideDock();\n"
+        "    await windowManager.hide();\n"
+        "  }\n"
+        "}"
+    )
+    content = replace_once(content, old_show_hide, new_show_hide, path, "隐藏 CM 窗口时启用 skipTaskbar 并移除多余 minimize")
+
+    old_win_opts = (
+        "WindowOptions getHiddenTitleBarWindowOptions(\n"
+        "    {bool isMainWindow = false,\n"
+        "    Size? size,\n"
+        "    bool center = false,\n"
+        "    bool? alwaysOnTop}) {\n"
+        "  var defaultTitleBarStyle = TitleBarStyle.hidden;\n"
+        "  // we do not hide titlebar on win7 because of the frame overflow.\n"
+        "  if (kUseCompatibleUiMode) {\n"
+        "    defaultTitleBarStyle = TitleBarStyle.normal;\n"
+        "  }\n"
+        "  return WindowOptions(\n"
+        "    size: size,\n"
+        "    center: center,\n"
+        "    backgroundColor: (isMacOS && isMainWindow) ? null : Colors.transparent,\n"
+        "    skipTaskbar: false,"
+    )
+    new_win_opts = (
+        "WindowOptions getHiddenTitleBarWindowOptions(\n"
+        "    {bool isMainWindow = false,\n"
+        "    Size? size,\n"
+        "    bool center = false,\n"
+        "    bool? alwaysOnTop,\n"
+        "    bool skipTaskbar = false}) {\n"
+        "  var defaultTitleBarStyle = TitleBarStyle.hidden;\n"
+        "  // we do not hide titlebar on win7 because of the frame overflow.\n"
+        "  if (kUseCompatibleUiMode) {\n"
+        "    defaultTitleBarStyle = TitleBarStyle.normal;\n"
+        "  }\n"
+        "  return WindowOptions(\n"
+        "    size: size,\n"
+        "    center: center,\n"
+        "    backgroundColor: (isMacOS && isMainWindow) ? null : Colors.transparent,\n"
+        "    skipTaskbar: skipTaskbar,"
+    )
+    content = replace_once(content, old_win_opts, new_win_opts, path, "getHiddenTitleBarWindowOptions 支持 skipTaskbar 参数")
+
+    write_utf8_lf(path, content)
+    print(f"✅ 已修改 '{path}'：彻底修复隐藏 CM 窗口偶发显示任务栏图标及预览的问题。")
+
+
 def patch_flutter_common_dart(root: str) -> None:
     path = os.path.join(root, "flutter", "lib", "common.dart")
     with open(path, "r", encoding="utf-8") as f:
         content = f.read()
+
+    content = replace_once(
+        content,
+        "  if (id == null) {\n    // main window\n    if (stateGlobal.isMinimized) {",
+        "  if (id == null) {\n"
+        "    // main window\n"
+        "    if (desktopType == DesktopType.cm && gFFI.serverModel.hideCm) {\n"
+        "      return;\n"
+        "    }\n"
+        "    if (stateGlobal.isMinimized) {",
+        path,
+        "禁止隐藏状态下的 CM 窗口被 windowOnTop 重新拉起",
+    )
 
     content = replace_once(
         content,
@@ -258,7 +416,7 @@ def patch_flutter_common_dart(root: str) -> None:
     )
 
     write_utf8_lf(path, content)
-    print(f"✅ 已修改 '{path}'：同步 Flutter 侧 hide-tray 布尔转换逻辑。")
+    print(f"✅ 已修改 '{path}'：拦截隐藏 CM 时的 windowOnTop 并同步 hide-tray 转换。")
 
 
 def patch_server_and_chat_models(root: str) -> None:
@@ -270,7 +428,9 @@ def patch_server_and_chat_models(root: str) -> None:
         content,
         r'/\*\s*//\s*initital _hideCm at startup.*?\*/',
         (
-            "if (desktopType != DesktopType.cm) {\n"
+            "if (desktopType == DesktopType.cm) {\n"
+            "      hideCm = true;\n"
+            "    } else {\n"
             "      final initApproveMode = bind.mainGetOptionSync(key: kOptionApproveMode);\n"
             "      hideCm = initApproveMode != 'click' &&\n"
             "          option2bool(\n"
@@ -278,7 +438,7 @@ def patch_server_and_chat_models(root: str) -> None:
             "    }"
         ),
         server_model_path,
-        "启用 ServerModel 初始化读取 hideCm",
+        "启用 ServerModel 初始化读取 hideCm（CM 进程初始默认隐藏防闪烁）",
         flags=re.DOTALL,
     )
 
@@ -457,6 +617,7 @@ def main() -> None:
         patch_ipc_rs(rustdesk_root)
         patch_tray_rs(rustdesk_root)
         patch_core_main_and_ui_interface(rustdesk_root)
+        patch_flutter_main_dart(rustdesk_root)
         patch_flutter_common_dart(rustdesk_root)
         patch_server_and_chat_models(rustdesk_root)
         patch_desktop_setting_page_dart(rustdesk_root)
