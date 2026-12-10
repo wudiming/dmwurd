@@ -426,7 +426,7 @@ def patch_server_and_chat_models(root: str) -> None:
 
     content = sub_once(
         content,
-        r'/\*\s*//\s*initital _hideCm at startup.*?\*/',
+        r'/\*\s*//\s*initi(?:t)?al _hideCm at startup.*?\*/',
         (
             "if (desktopType == DesktopType.cm) {\n"
             "      hideCm = true;\n"

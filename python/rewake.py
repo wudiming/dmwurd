@@ -368,12 +368,16 @@ def patch_model_dart(root: str) -> None:
     )
 
     old_wait_show = (
-        "    if (waitForFirstImage.isFalse) return;\n"
-        "    dialogManager.show("
+        "    onClose() {\n"
+        "      closeConnection();\n"
+        "    }\n\n"
+        "    if (waitForFirstImage.isFalse) return;"
     )
     new_wait_show = (
-        "    if (waitForFirstImage.isFalse || waitingWindowsSessionSelection) return;\n"
-        "    dialogManager.show("
+        "    onClose() {\n"
+        "      closeConnection();\n"
+        "    }\n\n"
+        "    if (waitForFirstImage.isFalse || waitingWindowsSessionSelection) return;"
     )
     content = replace_once(
         content, old_wait_show, new_wait_show, path, "等待选择 Windows 会话期间禁止等待画面弹窗覆盖会话选择框"
